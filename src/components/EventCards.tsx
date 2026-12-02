@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoverImage } from "./CoverImage";
 import { VENDORS_ONLY, formatDate, formatTime, money, sellsTickets } from "@/lib/format";
+import { hasStarted } from "@/lib/crowdpass";
 import type { ApiEventListItem } from "@/types/api";
 
 /**
@@ -113,7 +114,11 @@ export function FeaturedEventCard({ event }: { event: ApiEventListItem }) {
 export function EventCard({ event }: { event: ApiEventListItem }) {
   const ticketed = sellsTickets(event);
   const soldOut = ticketed && event.totalAvailable <= 0;
-  const meta = [formatDate(event.startTime), event.venue]
+  // A running event's start date is in the past and reads as stale, so the
+  // card says it is on now instead. Lists only hold events that haven't
+  // ended (`fetchUpcomingEvents`), so started means running.
+  const live = hasStarted(event);
+  const meta = [live ? null : formatDate(event.startTime), event.venue]
     .filter(Boolean)
     .join(" · ");
   const price = !ticketed
@@ -140,6 +145,11 @@ export function EventCard({ event }: { event: ApiEventListItem }) {
           {event.name}
         </span>
         <span className="truncate text-helper text-text-faint sm:text-label">
+          {live ? (
+            <span className="font-semibold text-accent">
+              Happening now{meta ? " · " : ""}
+            </span>
+          ) : null}
           {meta}
         </span>
         {/* Card layout only — the row puts price at the far right instead. */}

@@ -29,6 +29,8 @@ export interface EventQuery {
   location?: string;
   /** ISO date. Events starting before this are excluded. */
   startDate?: string;
+  /** ISO date. Events that end before this are excluded. */
+  endsAfter?: string;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface EventQuery {
  * that have already happened, and it sorts by `startTime` ascending, so an
  * unfiltered first page is the *oldest* events in the database — the ones
  * whose sales closed months ago. Callers wanting a browse experience must
- * pass `startDate` (see `fetchUpcomingEvents`).
+ * pass `endsAfter` or `startDate` (see `fetchUpcomingEvents`).
  */
 export function fetchEvents(query: EventQuery = {}): Promise<ApiEventList> {
   const params = new URLSearchParams();
@@ -48,6 +50,7 @@ export function fetchEvents(query: EventQuery = {}): Promise<ApiEventList> {
   if (query.category) params.set("category", query.category);
   if (query.location) params.set("location", query.location);
   if (query.startDate) params.set("startDate", query.startDate);
+  if (query.endsAfter) params.set("endsAfter", query.endsAfter);
 
   return apiFetch<ApiEventList>(`/events?${params.toString()}`, {
     // Short revalidate: the list carries `totalAvailable`, and a long cache
@@ -58,19 +61,41 @@ export function fetchEvents(query: EventQuery = {}): Promise<ApiEventList> {
 }
 
 /**
- * Events that haven't started yet, soonest first.
+ * Events that haven't finished yet, soonest start first: the ones already
+ * running come first, then the ones still to come.
  *
- * `startDate` is the current time rather than midnight, and the backend
- * filters on `startTime >= startDate`, so this hides an event that began an
- * hour ago. That used to match the purchase rule; it no longer does — sales
- * now run until `endTime`, so an in-progress event is buyable but absent from
- * this list. Widening it needs a backend filter on `endTime`, since
- * `startDate` cannot express "still running".
+ * It filters on `endTime` because sales run until `endTime`, so an event that
+ * started an hour ago is still buyable and belongs on Discover. Filtering on
+ * `startTime` hid it the moment the doors opened.
+ *
+ * `endsAfter` is newer than some deployed APIs, and under
+ * `forbidNonWhitelisted` an older one 400s on it. Then this falls back to
+ * `startDate`, the old not-started-yet list, rather than breaking the page.
+ * Drop the fallback once every API has `endsAfter`.
  */
-export function fetchUpcomingEvents(
-  query: Omit<EventQuery, "startDate"> = {},
+export async function fetchUpcomingEvents(
+  query: Omit<EventQuery, "startDate" | "endsAfter"> = {},
 ): Promise<ApiEventList> {
-  return fetchEvents({ ...query, startDate: new Date().toISOString() });
+  const now = new Date().toISOString();
+  try {
+    return await fetchEvents({ ...query, endsAfter: now });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 400) {
+      return fetchEvents({ ...query, startDate: now });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Whether an event has started, so it is running now. Only meaningful for
+ * events from `fetchUpcomingEvents`, which have not ended.
+ */
+export function hasStarted(
+  event: { startTime: string },
+  now: number = Date.now(),
+): boolean {
+  return new Date(event.startTime).getTime() <= now;
 }
 
 /**
