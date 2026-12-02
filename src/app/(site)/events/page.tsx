@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { fetchUpcomingEvents } from "@/lib/crowdpass";
+import { fetchUpcomingEvents, hasStarted } from "@/lib/crowdpass";
 import { DiscoverFilters } from "@/components/DiscoverFilters";
 import { EventCard, FeaturedEventCard } from "@/components/EventCards";
 import { Card, SectionTitle, Container } from "@/components/ui";
@@ -67,9 +67,9 @@ export default function DiscoverPage({
 /**
  * Takes no search params: the filter controls read the URL themselves on the
  * client. This only supplies the location options, which come from the
- * *unfiltered* upcoming set — sourcing them from the current results would
- * mean picking "Lagos" leaves Lagos as the only option, stranding the buyer
- * with no way back to the others.
+ * *unfiltered* set of events that haven't ended — sourcing them from the
+ * current results would mean picking "Lagos" leaves Lagos as the only option,
+ * stranding the buyer with no way back to the others.
  */
 async function FiltersSlot() {
   const all = await fetchUpcomingEvents({ limit: 50 }).catch(() => null);
@@ -142,35 +142,70 @@ async function Results({
     );
   }
 
-  // The soonest event leads; the rest fall into the list. Not on page 2+
-  // (nothing there is "featured"), and not while searching — the top hit is a
-  // result, and dressing it up as a recommendation misreads the intent.
+  const { live, upcoming } = splitByStarted(events);
+
+  // The soonest event that hasn't started leads, and the rest fall into the
+  // list. A running event never takes the hero: "Get tickets" for something
+  // half over is the wrong pitch. No hero on page 2+ (nothing there is
+  // "featured"), and none while searching: the top hit is a result, and
+  // dressing it up as a recommendation misreads the intent.
   const showFeatured = page === 1 && !query.search;
-  const featured = showFeatured ? events[0] : null;
-  const rest = showFeatured ? events.slice(1) : events;
+  const featured = showFeatured ? (upcoming[0] ?? null) : null;
+  const rest = featured ? upcoming.slice(1) : upcoming;
 
   return (
     <div className="flex flex-col gap-8">
       {featured ? <FeaturedEventCard event={featured} /> : null}
 
+      {live.length > 0 ? (
+        <EventSection title="Happening now" events={live} />
+      ) : null}
+
       {rest.length > 0 ? (
-        <section className="flex flex-col gap-3 lg:gap-6">
-          <SectionTitle>{showFeatured ? "Upcoming" : "Events"}</SectionTitle>
-          {/* Rows on a phone (dividers between them), a card grid from `sm`
-           * up. `divide-y` is dropped at the same breakpoint the cards gain
-           * their own borders, or every card would carry a stray top rule. */}
-          <div className="flex flex-col divide-y divide-border sm:grid sm:grid-cols-2 sm:gap-5 sm:divide-y-0 lg:grid-cols-3">
-            {rest.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
-          </div>
-        </section>
+        <EventSection
+          title={featured || live.length > 0 ? "Upcoming" : "Events"}
+          events={rest}
+        />
       ) : null}
 
       {totalPages > 1 ? (
         <Pagination page={page} totalPages={totalPages} params={params} />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Events that have started but not ended, apart from those still to come.
+ * The results come soonest-start first, so the running ones lead the page.
+ */
+function splitByStarted(events: ApiEventListItem[]) {
+  const now = Date.now();
+  return {
+    live: events.filter((e) => hasStarted(e, now)),
+    upcoming: events.filter((e) => !hasStarted(e, now)),
+  };
+}
+
+function EventSection({
+  title,
+  events,
+}: {
+  title: string;
+  events: ApiEventListItem[];
+}) {
+  return (
+    <section className="flex flex-col gap-3 lg:gap-6">
+      <SectionTitle>{title}</SectionTitle>
+      {/* Rows on a phone (dividers between them), a card grid from `sm`
+       * up. `divide-y` is dropped at the same breakpoint the cards gain
+       * their own borders, or every card would carry a stray top rule. */}
+      <div className="flex flex-col divide-y divide-border sm:grid sm:grid-cols-2 sm:gap-5 sm:divide-y-0 lg:grid-cols-3">
+        {events.map((event) => (
+          <EventCard key={event.id} event={event} />
+        ))}
+      </div>
+    </section>
   );
 }
 
