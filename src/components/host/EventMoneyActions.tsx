@@ -41,8 +41,7 @@ function message(err: unknown, fallback: string): string {
 /**
  * The two money actions on a live event (#42).
  *
- * **Price.** `PATCH /organizer/events/:id/tickets/:ticketTypeId/fee`, the
- * only edit a published event allows. It rewrites the on-chain fee, so it is
+ * **Price.** `PATCH /organizer/events/:id/tickets/:ticketTypeId/fee`. It rewrites the on-chain fee, so it is
  * slow and is confirmed first, and it affects new sales only: tickets
  * already bought keep what was paid.
  *
@@ -144,8 +143,8 @@ export function EventMoneyActions({
       {canEditPrices && paid.length ? (
         <div className="flex flex-col gap-2">
           <p className="text-label text-text-dim">
-            Price is the one thing you can change on a live event. New buyers pay
-            the new price; tickets already sold keep what was paid.
+            New buyers pay the new price; tickets already sold keep what was
+            paid.
           </p>
           <ul className="flex flex-col divide-y divide-border rounded-control border border-border">
             {paid.map((t) => (
