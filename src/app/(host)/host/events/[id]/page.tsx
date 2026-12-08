@@ -15,6 +15,7 @@ import { DailyRevenueChart } from "@/components/DailyRevenueChart";
 import { Panel, StatRow, StatTile } from "@/components/StatTile";
 import { CancelEvent } from "@/components/host/CancelEvent";
 import { EventMoneyActions, type Claimable } from "@/components/host/EventMoneyActions";
+import { RescheduleEvent } from "@/components/host/RescheduleEvent";
 import { TicketTypeTable } from "@/components/host/TicketTypeTable";
 
 export const metadata: Metadata = { title: "Event overview" };
@@ -200,6 +201,14 @@ export default async function HostEventOverviewPage({
           canEditPrices={live && priced.length > 0}
           ticketTypes={priced}
           claimable={claimableFrom(balance)}
+        />
+      ) : null}
+      {live && controls.value?.startTime ? (
+        <RescheduleEvent
+          eventId={id}
+          startTime={controls.value.startTime}
+          endTime={controls.value.endTime}
+          ticketsSold={controls.value.ticketsSold}
         />
       ) : null}
       {controls.ok && controls.value ? (

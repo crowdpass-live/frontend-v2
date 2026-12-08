@@ -272,20 +272,34 @@ export async function fetchEventControls(eventId: string): Promise<{
   status: EventStatus;
   ticketsSold: number;
   isRefundable: boolean;
+  /** Live events only: the public event carries them. */
+  startTime: string | null;
+  endTime: string | null;
 } | null> {
   const own = await findOwnEvent(eventId);
   if (!own) return null;
   let isRefundable = false;
+  let startTime: string | null = null;
+  let endTime: string | null = null;
   if (own.status === "PUBLISHED") {
     const event = await apiFetch<ApiEvent>(`/events/${encodeURIComponent(own.slug)}`, {
       cache: "no-store",
       timeout: 45_000,
     });
     isRefundable = event.isRefundable;
+    startTime = event.startTime;
+    endTime = event.endTime;
   } else if (own.status === "DRAFT") {
     isRefundable = !!(await fetchOwnDraft(eventId))?.isRefundable;
   }
-  return { slug: own.slug, status: own.status, ticketsSold: own.stats.ticketsSold, isRefundable };
+  return {
+    slug: own.slug,
+    status: own.status,
+    ticketsSold: own.stats.ticketsSold,
+    isRefundable,
+    startTime,
+    endTime,
+  };
 }
 
 /**
