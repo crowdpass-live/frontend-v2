@@ -9,6 +9,7 @@ import { Celebration } from "@/components/Celebration";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CheckIcon } from "@/components/icons";
 import { Button, ButtonLink } from "@/components/ui";
+import { EventQrCode } from "./EventQrCode";
 import type { EventStatus } from "@/types/api";
 
 /** What the event will be able to sell through, decided at publish time. */
@@ -101,6 +102,9 @@ export function EventStatusBar({
           <Button type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => setLive(null)}>
             Done
           </Button>
+        </div>
+        <div className="border-t border-ok/30 pt-4">
+          <EventQrCode slug={live.slug} eventName={eventName} />
         </div>
       </section>
     );
