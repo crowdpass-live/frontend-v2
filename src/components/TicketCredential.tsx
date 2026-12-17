@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { fetchTicketByReference } from "@/lib/crowdpass";
 import { TicketQr } from "./TicketQr";
 import { TicketActions } from "./TicketActions";
+import { PrintSlipsButton } from "./PrintSlipsButton";
 import { Button, Spinner } from "./ui";
 import { BrandSpinner } from "./BrandSpinner";
 import { CheckIcon } from "./icons";
@@ -151,6 +152,21 @@ export function TicketCredential(props: TicketCredentialProps) {
               reference: props.reference,
               qrToken: token,
             }}
+          />
+          <PrintSlipsButton
+            className="mt-3"
+            label="Print ticket"
+            slips={[
+              {
+                key: reference,
+                title: props.eventName,
+                heading: props.tierName,
+                qr: token,
+                reference,
+                lines: [props.whenLabel, props.whereLabel, props.holder].filter(Boolean),
+                footer: ["Admit one. Show this QR at the door."],
+              },
+            ]}
           />
         </div>
       </>
