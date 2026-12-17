@@ -906,7 +906,22 @@ interface DoorTicket {
   /** BigInt, as a string; null while the mint is pending. */
   tokenId: string | null;
   checkedInAt: string | null;
+  /**
+   * The rest of a multi-ticket order. Each ticket still admits one
+   * person; this only tells the door a group is coming. Null for a
+   * single-ticket order; absent for a ticket from another event, and
+   * from an API that predates it.
+   */
+  order?: DoorOrder | null;
   message: string;
+}
+
+/** How far an order of several tickets has got through the door. */
+export interface DoorOrder {
+  /** Tickets issued on the order (confirmed or used). Always 2 or more. */
+  size: number;
+  /** How many of them are already checked in. */
+  checkedIn: number;
 }
 
 /**
@@ -929,6 +944,8 @@ export interface ApiCheckInResult {
   buyerName: string | null;
   ticketType: string;
   checkedInAt: string;
+  /** Read after this check-in, so `checkedIn` already includes it. */
+  order?: DoorOrder | null;
   message: string;
 }
 

@@ -8,7 +8,7 @@ import { WIDE, useMediaQuery } from "@/lib/use-media-query";
 import { Button, Spinner, cx } from "@/components/ui";
 import { DoorRoster } from "./DoorRoster";
 import { QrScanner } from "./QrScanner";
-import type { ApiCheckInResult, ApiDoorVerification, ApiResolvedQr } from "@/types/api";
+import type { ApiCheckInResult, ApiDoorVerification, ApiResolvedQr, DoorOrder } from "@/types/api";
 
 type Mode = "scan" | "code" | "list";
 
@@ -36,6 +36,19 @@ type Result =
   | { kind: "not-open"; name: string | null; ticketType: string; reference: string }
   /** The ticket was NOT judged: no connection, unreadable QR, not found. */
   | { kind: "problem"; message: string; offline: boolean };
+
+/**
+ * One line about the rest of a group order, or null for a lone ticket.
+ * Each ticket still admits one person: this only tells the door that
+ * friends are on the way, or that the whole group is already in.
+ */
+function orderLine(order: DoorOrder | null | undefined): string | null {
+  if (!order || order.size < 2) return null;
+  const toCome = order.size - order.checkedIn;
+  if (toCome <= 0) return `All ${order.size} tickets on this order are in`;
+  if (order.checkedIn === 0) return `${order.size} tickets on this order · none in yet`;
+  return `${order.size} tickets on this order · ${order.checkedIn} in, ${toCome} still to come`;
+}
 
 /** Thrown to stop the session: access to this door was revoked mid-shift. */
 class Revoked extends Error {}
@@ -362,6 +375,9 @@ function ResultCard({
         <div>
           <p className="break-words text-display font-bold text-text">{t.buyerName || "No name on ticket"}</p>
           <p className="mt-1 text-body text-text-dim">{t.ticketType}</p>
+          {orderLine(t.order) ? (
+            <p className="mt-1 text-body font-bold text-text">{orderLine(t.order)}</p>
+          ) : null}
           <p className="font-mono text-helper text-text-faint">{t.reference}</p>
         </div>
         {result.expiredQr ? (
@@ -392,6 +408,7 @@ function ResultCard({
         <div>
           <p className="break-words text-display font-bold">{t.buyerName || "Guest"}</p>
           <p className="mt-1 text-body">{t.ticketType} · {formatTime(t.checkedInAt)}</p>
+          {orderLine(t.order) ? <p className="mt-1 text-body font-bold">{orderLine(t.order)}</p> : null}
         </div>
         <Button type="button" variant="secondary" onClick={onNext} className="w-full">
           Next guest
