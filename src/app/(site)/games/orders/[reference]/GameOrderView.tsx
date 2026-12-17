@@ -9,6 +9,8 @@ import { fetchGameOrder } from "@/lib/games";
 import { formatDateTimeLong, money } from "@/lib/format";
 import { BrandSpinner } from "@/components/BrandSpinner";
 import { TicketQr } from "@/components/TicketQr";
+import { PrintSlipsButton } from "@/components/PrintSlipsButton";
+import { passSlips } from "@/components/games/SlipPrinter";
 import { Badge, ButtonLink, Card, ErrorNote } from "@/components/ui";
 import type { ApiGameOrder, GamePlayStatus } from "@/types/games";
 
@@ -92,7 +94,9 @@ export function GameOrderView({ reference, fromCheckout }: { reference: string; 
     );
   }
 
-  const ready = o.passes.filter((p) => p.status === "VALID").length;
+  const valid = o.passes.filter((p) => p.status === "VALID");
+  const ready = valid.length;
+  const slipOpts = { orderReference: o.reference, paidAt: o.paidAt, channel: o.channel };
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -120,6 +124,13 @@ export function GameOrderView({ reference, fromCheckout }: { reference: string; 
         </Card>
       )}
 
+      {o.status !== "VOIDED" && ready > 0 ? (
+        <PrintSlipsButton
+          label={ready === 1 ? "Print pass" : `Print all ${ready} passes`}
+          slips={passSlips(o.event.name, valid, slipOpts)}
+        />
+      ) : null}
+
       <ul className="grid gap-4 sm:grid-cols-2">
         {o.passes.map((p) => {
           const s = PLAY[p.status];
@@ -137,6 +148,15 @@ export function GameOrderView({ reference, fromCheckout }: { reference: string; 
                   </div>
                 ) : null}
                 <p className="font-mono text-label text-text-dim">{p.reference}</p>
+                {p.status === "VALID" && o.status !== "VOIDED" && ready > 1 ? (
+                  <PrintSlipsButton
+                    size="sm"
+                    showWidth={false}
+                    className="w-full"
+                    label="Print this pass"
+                    slips={passSlips(o.event.name, [p], slipOpts)}
+                  />
+                ) : null}
               </Card>
             </li>
           );
