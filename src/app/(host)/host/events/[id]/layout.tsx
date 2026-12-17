@@ -69,7 +69,7 @@ export default async function HostEventLayout({
         <p className="text-label text-text-faint">{formatDate(event.startTime)}</p>
       </div>
       <EventStatusBar eventId={event.id} eventName={event.name} status={event.status} lanes={lanes} />
-      <EventTabs eventId={event.id} />
+      <EventTabs eventId={event.id} games={!!event.gamesEnabled} />
       {children}
     </Container>
   );
