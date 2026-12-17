@@ -14,6 +14,7 @@ import type { ApiOnchainBalance } from "@/types/api";
 import { DailyRevenueChart } from "@/components/DailyRevenueChart";
 import { Panel, StatRow, StatTile } from "@/components/StatTile";
 import { CancelEvent } from "@/components/host/CancelEvent";
+import { EventQrCode } from "@/components/host/EventQrCode";
 import { EventMoneyActions, type Claimable } from "@/components/host/EventMoneyActions";
 import { RescheduleEvent } from "@/components/host/RescheduleEvent";
 import { TicketTypeTable } from "@/components/host/TicketTypeTable";
@@ -194,6 +195,11 @@ export default async function HostEventOverviewPage({
             </div>
           </Panel>
         </div>
+      ) : null}
+      {live && controls.value ? (
+        <Panel title="Share your event" note="Your event link as a QR code, for WhatsApp, flyers and posters.">
+          <EventQrCode slug={controls.value.slug} eventName={analytics.event.name} />
+        </Panel>
       ) : null}
       {controls.ok && (controls.value?.status === "PUBLISHED" || controls.value?.status === "COMPLETED") ? (
         <EventMoneyActions
