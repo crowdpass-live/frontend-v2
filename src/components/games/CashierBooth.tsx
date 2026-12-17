@@ -20,7 +20,7 @@ import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, Card, Container, ErrorNote, Field, SectionTitle, Spinner, cx } from "@/components/ui";
-import { SlipPrinter, type PrintJob, type SlipWidth } from "./SlipPrinter";
+import { SlipPrinter, readSlipWidth, saveSlipWidth, type PrintJob, type SlipWidth } from "./SlipPrinter";
 import { StaffProblem } from "./StaffProblem";
 import {
   isSummary,
@@ -31,18 +31,8 @@ import {
   type RemittanceMethod,
 } from "@/types/games";
 
-const WIDTH_KEY = "cp-games-slip-width";
 const recentKey = (eventId: string, shiftId: string) => `cp-games-recent:${eventId}:${shiftId}`;
 type Recent = { reference: string; amount: number; plays: number; at: string };
-
-function readWidth(): SlipWidth {
-  try {
-    const w = Number(localStorage.getItem(WIDTH_KEY));
-    return w === 80 ? 80 : 58;
-  } catch {
-    return 58;
-  }
-}
 
 function readRecent(eventId: string, shiftId: string): Recent[] {
   try {
@@ -185,7 +175,7 @@ function Selling({
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
   const [job, setJob] = useState<PrintJob | null>(null);
   // Mounted only on the client, after the booth's queries: storage is readable.
-  const [width, setWidth] = useState<SlipWidth>(readWidth);
+  const [width, setWidth] = useState<SlipWidth>(readSlipWidth);
   const [recent, setRecent] = useState<Recent[]>(() => readRecent(eventId, shift.id));
   const [closing, setClosing] = useState(false);
   // Made before the first attempt; reused by every retry of this cart.
@@ -264,12 +254,9 @@ function Selling({
 
   function pickWidth(w: SlipWidth) {
     setWidth(w);
-    try {
-      localStorage.setItem(WIDTH_KEY, String(w));
-    } catch {
-      // Session only.
-    }
+    saveSlipWidth(w);
   }
+
 
   return (
     <>
