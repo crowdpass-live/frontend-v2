@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
+    "@noble/ed25519": "^3.3.0",
     "@qore-id/web-sdk": "2.0.3",
     "@tanstack/react-query": "^5.102.5",
     "barcode-detector": "3.2.2",

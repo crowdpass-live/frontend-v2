@@ -14,6 +14,8 @@ import {
 import { EventCover } from "@/components/EventCover";
 import { ClaimTicketButton } from "@/components/ClaimTicketButton";
 import { VendorStalls, takingVendors } from "@/components/VendorStalls";
+import { EventGames } from "@/components/games/EventGames";
+import { fetchPublicGames } from "@/lib/games";
 import { CalendarIcon, PinIcon } from "@/components/icons";
 import { Badge, ButtonLink, Card, SectionTitle, Container } from "@/components/ui";
 import type { ApiEvent, ApiTicketType } from "@/types/api";
@@ -172,9 +174,11 @@ export default async function EventDetailPage({
   //
   // The stall list is optional to the page: most events take no vendors,
   // and a failed read must not take the ticket page down with it.
-  const [methods, stalls] = await Promise.all([
+  const [methods, stalls, games] = await Promise.all([
     fetchPaymentMethods(event.id).catch(() => null),
     fetchPublicStalls(event.slug).catch(() => null),
+    // Only events with games switched on are asked at all.
+    event.gamesEnabled ? fetchPublicGames(event.id) : null,
   ]);
   // False for a vendors-only event: no ticket picker, no "Get tickets", and
   // its minPrice of 0 is never "Free". The stall section takes the rail.
@@ -365,6 +369,7 @@ export default async function EventDetailPage({
           ) : null}
           {/* Under the tickets when the event sells both; the whole rail on a
            * vendors-only event, where a closed state still says why. */}
+          {games ? <EventGames slug={event.slug} games={games} /> : null}
           <VendorStalls slug={event.slug} stalls={stalls} currency={currency} closedNote={!ticketed} />
         </aside>
       </Container>
