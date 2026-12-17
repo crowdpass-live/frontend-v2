@@ -50,6 +50,8 @@ export const config = {
     "/account/:path*",
     "/host/:path*",
     "/door/:path*",
+    // Games booth, scanner and supervisor screens (staff are plain accounts).
+    "/games/staff/:path*",
     "/admin/:path*",
     // A vendor's application page — the link in every vendor email.
     "/vendor-applications/:path*",

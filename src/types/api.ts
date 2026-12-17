@@ -101,6 +101,8 @@ export interface ApiEvent {
   /** The organizer's switch; `acceptingApplications` (stall-types read) is the truth. */
   vendorRegistrationOpen?: boolean;
   vendorRegistrationClosesAt?: string | null;
+  /** Funfair games on (admin switch). Optional: older APIs omit it. */
+  gamesEnabled?: boolean;
 }
 
 /**
@@ -634,7 +636,14 @@ export interface ApiOrganizerEvent {
  * as a figure — `0%` and "nothing to measure" are different statements.
  */
 export interface ApiEventAnalytics {
-  event: { id: string; name: string; status: EventStatus; startTime: string };
+  event: {
+    id: string;
+    name: string;
+    status: EventStatus;
+    startTime: string;
+    /** Funfair games switched on for this event. Absent from older APIs. */
+    gamesEnabled?: boolean;
+  };
   overview: {
     /** Gross, from SUCCESS transactions. */
     totalRevenue: number;

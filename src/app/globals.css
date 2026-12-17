@@ -720,3 +720,37 @@ body {
     display: none !important;
   }
 }
+
+/*
+ * Games booth slips (#games). The slip sheet is portalled straight into
+ * <body>; printing shows it alone. Black on white regardless of theme —
+ * thermal printers only burn black — and each slip on its own page, so a
+ * printer with an auto-cutter cuts between plays.
+ */
+.cp-print-area {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 0;
+  }
+  body > :not(.cp-print-area) {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  .cp-print-area {
+    display: block;
+    color: black;
+    background: white;
+  }
+  .cp-slip {
+    break-after: page;
+    page-break-after: always;
+  }
+  .cp-slip:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

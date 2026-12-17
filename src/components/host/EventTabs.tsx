@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { cx } from "@/components/ui";
 
 /** The event control room's sections. */
-export function EventTabs({ eventId }: { eventId: string }) {
+export function EventTabs({ eventId, games = false }: { eventId: string; games?: boolean }) {
   const pathname = usePathname();
   const activeRef = useRef<HTMLAnchorElement>(null);
 
@@ -25,6 +25,8 @@ export function EventTabs({ eventId }: { eventId: string }) {
     { href: `${base}/vendors`, label: "Vendors", section: true },
     { href: `${base}/referrals`, label: "Referrals" },
     { href: `${base}/revenue-sharing`, label: "Revenue sharing" },
+    // Only where an admin has switched games on; every other event is unchanged.
+    ...(games ? [{ href: `${base}/games`, label: "Games" }] : []),
     { href: `${base}/team`, label: "Check-in team" },
     // Opens the door console (its own shell) — an organizer may always scan
     // their own event, no grant needed.
