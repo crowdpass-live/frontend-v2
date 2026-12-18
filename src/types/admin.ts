@@ -150,3 +150,37 @@ export interface QueueDepth {
   failed: number;
   healthy: boolean;
 }
+
+/** `GET /admin/organizers?q=` — the client settings console. */
+export type TicketingMode = "ONCHAIN" | "OFFCHAIN";
+
+export interface AdminClientEvent {
+  id: string;
+  name: string;
+  slug: string;
+  status: "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+  startTime: string;
+  ticketingMode: TicketingMode;
+  gamesEnabled: boolean;
+  isRefundable: boolean;
+  /** Tickets not cancelled. Ticketing mode is locked once this is above 0. */
+  liveTickets: number;
+}
+
+export interface AdminClient {
+  userId: string;
+  email: string | null;
+  firstName: string;
+  lastName: string;
+  /** False until they finish organizer setup; the fee lives on the profile. */
+  hasProfile: boolean;
+  /** Negotiated fee in basis points, or null for the standard rate. */
+  platformFeeBps: number | null;
+  effectiveFeeBps: number;
+  events: AdminClientEvent[];
+}
+
+export interface AdminClientSearch {
+  standardFeeBps: number;
+  organizers: AdminClient[];
+}
