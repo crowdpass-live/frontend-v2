@@ -12,6 +12,7 @@ import { Container, cx } from "@/components/ui";
 
 const NAV = [
   { href: "/admin", label: "Metrics" },
+  { href: "/admin/clients", label: "Clients" },
   { href: "/admin/expenses", label: "Expenses" },
   { href: "/admin/status", label: "Status" },
 ];

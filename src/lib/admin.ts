@@ -1,9 +1,11 @@
 import { ApiError, apiFetch } from "./api";
 import type {
+  AdminClientSearch,
   AdminDailyPoint,
   AdminMetrics,
   AdminOps,
   HealthReport,
+  TicketingMode,
 } from "@/types/admin";
 
 /** `to` is EXCLUSIVE. Both optional; the API defaults to the last 30 days. */
@@ -95,4 +97,27 @@ export async function fetchHealth(): Promise<HealthResult> {
     }
     throw err;
   }
+}
+
+// --- client settings (negotiated fee, ticketing mode, games) ---------------
+
+export function searchClients(q: string) {
+  return adminFetch<AdminClientSearch>(`/admin/organizers?q=${encodeURIComponent(q)}`);
+}
+
+function adminPatch<T>(path: string, body: unknown): Promise<T> {
+  return apiFetch<T>(path, { method: "PATCH", auth: true, body, timeout: 30_000 });
+}
+
+/** `null` puts them back on the standard rate. */
+export function setClientFee(userId: string, platformFeeBps: number | null) {
+  return adminPatch(`/admin/organizers/${encodeURIComponent(userId)}/platform-fee`, { platformFeeBps });
+}
+
+export function setEventTicketingMode(eventId: string, ticketingMode: TicketingMode) {
+  return adminPatch(`/admin/events/${encodeURIComponent(eventId)}/ticketing-mode`, { ticketingMode });
+}
+
+export function setEventGames(eventId: string, enabled: boolean) {
+  return adminPatch(`/admin/events/${encodeURIComponent(eventId)}/games`, { enabled });
 }
