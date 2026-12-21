@@ -6,6 +6,7 @@ import { fetchEventBySlug } from "./crowdpass";
 import { claimEntriesPath } from "./claim-list";
 import { apiFetch } from "./api";
 import type {
+  ApiSharedEvent,
   ApiAttendees,
   ApiBeneficiaries,
   ApiBank,
@@ -112,6 +113,16 @@ function isRedirect(error: unknown): boolean {
  * both need it, and `apiFetch`'s abort signal opts out of Next's own fetch
  * memoization.
  */
+/** Events whose dashboard someone shared with the caller (watch-only). */
+export const fetchSharedEvents = cache(() =>
+  serverFetch<{ events: ApiSharedEvent[] }>("/organizer/shared-events", { timeout: 45_000 }),
+);
+
+/** A co-organizer: sees the dashboard, takes no action. */
+export function isWatchOnly(analytics: Pick<ApiEventAnalytics, "access">): boolean {
+  return analytics.access === "CO_ORGANIZER";
+}
+
 export const fetchEventAnalytics = cache((eventId: string) =>
   serverFetch<ApiEventAnalytics>(
     `/organizer/events/${encodeURIComponent(eventId)}/analytics`,
