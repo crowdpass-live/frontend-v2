@@ -61,9 +61,12 @@ export function ReferralManager({
   eventId,
   eventEnd,
   canCreate,
+  readOnly = false,
   rows,
   stats,
 }: {
+  /** A co-organizer watching: every link action is hidden. */
+  readOnly?: boolean;
   eventId: string;
   eventEnd: string | null;
   /** False once the event has ended or been cancelled. */
@@ -262,7 +265,7 @@ export function ReferralManager({
                         : "Runs until the event ends"
                       : null}
                   </p>
-                  {r.link ? (
+                  {r.link && !readOnly ? (
                     <div className="-mr-3 flex items-center gap-1">
                       <button
                         type="button"

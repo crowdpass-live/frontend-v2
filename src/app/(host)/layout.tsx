@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AppShell, type ShellNavSection } from "@/components/app/AppShell";
 import { AccountSlot } from "@/components/account/AccountMenu";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, getSharedEventCount } from "@/lib/session";
 import { payoutSetup } from "@/lib/payout-setup";
 import {
   BankIcon,
@@ -39,6 +39,8 @@ export default async function HostGroupLayout({
   const hosting = user?.isOrganizer !== false;
   // Unknown user (cold API): show the nav without nudges rather than guess.
   const setup = user?.organizerProfile ? payoutSetup(user) : null;
+  // Not a host, but a co-organizer somewhere: just their shared dashboards.
+  const sharedOnly = !hosting && !!user && !!(await getSharedEventCount());
 
   const sections: ShellNavSection[] = hosting
     ? [
@@ -76,7 +78,17 @@ export default async function HostGroupLayout({
           ],
         },
       ]
-    : [];
+    : sharedOnly
+      ? [
+          {
+            items: [
+              { href: "/host", label: "Shared with you", icon: <GridIcon />, exact: true, also: ["/host/events/"] },
+              { href: "/account/tickets", label: "My tickets", icon: <TicketIcon /> },
+              { href: "/account", label: "Account", icon: <UserIcon />, exact: true },
+            ],
+          },
+        ]
+      : [];
 
   return (
     <AppShell

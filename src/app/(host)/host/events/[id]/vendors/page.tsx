@@ -4,10 +4,12 @@ import { ApiError } from "@/lib/api";
 import { requireUser } from "@/lib/session";
 import {
   VENDOR_APPLICATION_STATUSES,
+  fetchEventAnalytics,
   fetchStallTypes,
   fetchVendorApplications,
   isVendorApplicationStatus,
   isVendorPaymentStatus,
+  isWatchOnly,
   settle,
 } from "@/lib/organizer";
 import { formatDate, money } from "@/lib/format";
@@ -47,10 +49,13 @@ export default async function HostEventVendorsPage({
   const search = sp.search?.trim().slice(0, 100) || undefined;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const [result, stalls] = await Promise.all([
+  const [result, stalls, analytics] = await Promise.all([
     settle(fetchVendorApplications(id, { status, paymentStatus: payment, stallTypeId: stall, search, page })),
     settle(fetchStallTypes(id)),
+    settle(fetchEventAnalytics(id)),
   ]);
+  // A co-organizer watches: no stall setup, no approve / reject.
+  const watchOnly = analytics.ok && isWatchOnly(analytics.value);
   // The layout renders the 404 / not-yours state.
   if (!result.ok) {
     if (result.error instanceof ApiError && (result.error.status === 403 || result.error.status === 404)) return null;
@@ -72,6 +77,13 @@ export default async function HostEventVendorsPage({
   };
 
   if (summary.total === 0 && stalls.ok && stallTypes.length === 0) {
+    if (watchOnly) {
+      return (
+        <p className="rounded-card border border-dashed border-border px-5 py-10 text-center text-label text-text-faint">
+          This event isn&apos;t taking vendors.
+        </p>
+      );
+    }
     return (
       <div className="flex flex-col items-start gap-4 rounded-card border border-dashed border-border px-5 py-10">
         <p className="text-body font-bold text-text">Take vendors at this event</p>
@@ -80,9 +92,11 @@ export default async function HostEventVendorsPage({
           event page, you approve them here, and they pay their stall fee after
           you approve — so a rejection never needs a refund.
         </p>
-        <ButtonLink href={`${base}/setup`} size="sm" className="w-full sm:w-auto">
-          Set up stalls
-        </ButtonLink>
+        {watchOnly ? null : (
+          <ButtonLink href={`${base}/setup`} size="sm" className="w-full sm:w-auto">
+            Set up stalls
+          </ButtonLink>
+        )}
       </div>
     );
   }
@@ -236,7 +250,7 @@ export default async function HostEventVendorsPage({
                   </p>
                 ) : null}
 
-                <VendorReviewActions eventId={id} application={a} />
+                {watchOnly ? null : <VendorReviewActions eventId={id} application={a} />}
               </li>
             );
           })}

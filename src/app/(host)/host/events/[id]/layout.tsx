@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import { fetchEventAnalytics, settle } from "@/lib/organizer";
+import { fetchEventAnalytics, isWatchOnly, settle } from "@/lib/organizer";
 import { isRealSubaccount } from "@/lib/payout-setup";
 import { getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/format";
@@ -52,6 +52,7 @@ export default async function HostEventLayout({
       ? "fiat-and-crypto"
       : "crypto-only";
   const status = STATUS[event.status] ?? { label: event.status, tone: "neutral" as const };
+  const watchOnly = isWatchOnly(result.value);
 
   return (
     <Container size="page" className="flex flex-col gap-6 py-8">
@@ -68,8 +69,15 @@ export default async function HostEventLayout({
         </div>
         <p className="text-label text-text-faint">{formatDate(event.startTime)}</p>
       </div>
-      <EventStatusBar eventId={event.id} eventName={event.name} status={event.status} lanes={lanes} />
-      <EventTabs eventId={event.id} games={!!event.gamesEnabled} />
+      {watchOnly ? (
+        <p className="rounded-card border border-info/30 bg-info/10 px-4 py-3 text-label text-text-dim">
+          <span className="font-bold text-text">You&apos;re a co-organizer.</span> You can see
+          everything happening at this event, but only the organizer can make changes.
+        </p>
+      ) : (
+        <EventStatusBar eventId={event.id} eventName={event.name} status={event.status} lanes={lanes} />
+      )}
+      <EventTabs eventId={event.id} games={!!event.gamesEnabled} watchOnly={watchOnly} />
       {children}
     </Container>
   );

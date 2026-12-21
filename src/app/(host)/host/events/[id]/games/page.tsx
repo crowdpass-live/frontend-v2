@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { fetchEventAnalytics, settle } from "@/lib/organizer";
+import { fetchEventAnalytics, isWatchOnly, settle } from "@/lib/organizer";
 import { GamesManager } from "@/components/games/GamesManager";
 
 export const metadata: Metadata = { title: "Games" };
@@ -20,5 +20,12 @@ export default async function HostEventGamesPage({ params }: { params: Promise<{
   if (!event.value.event.gamesEnabled) notFound();
 
   const status = event.value.event.status;
-  return <GamesManager eventId={id} editable={status === "DRAFT" || status === "PUBLISHED"} />;
+  const watchOnly = isWatchOnly(event.value);
+  return (
+    <GamesManager
+      eventId={id}
+      editable={!watchOnly && (status === "DRAFT" || status === "PUBLISHED")}
+      readOnly={watchOnly}
+    />
+  );
 }
