@@ -644,6 +644,11 @@ export interface ApiEventAnalytics {
     /** Funfair games switched on for this event. Absent from older APIs. */
     gamesEnabled?: boolean;
   };
+  /**
+   * The caller's access. CO_ORGANIZER is watch-only: every action is
+   * hidden. Absent from older APIs, which only let the owner or an admin in.
+   */
+  access?: EventAccess;
   overview: {
     /** Gross, from SUCCESS transactions. */
     totalRevenue: number;
@@ -1133,4 +1138,34 @@ export interface ApiReferralStats {
     status: ReferralLinkStatus;
     clicks: number;
   } & ApiReferralTally)[];
+}
+
+/** How the caller sees one event's dashboard. */
+export type EventAccess = "OWNER" | "ADMIN" | "CO_ORGANIZER";
+
+/** `GET /organizer/events/:id/co-organizers`. */
+export interface ApiCoOrganizer {
+  id: string;
+  email: string | null;
+  firstName: string;
+  lastName: string;
+  addedAt: string;
+}
+
+export interface ApiCoOrganizerList {
+  max: number;
+  coOrganizers: ApiCoOrganizer[];
+}
+
+/** `GET /organizer/shared-events`: dashboards shared with the caller. */
+export interface ApiSharedEvent {
+  id: string;
+  name: string;
+  slug: string;
+  status: EventStatus;
+  startTime: string;
+  endTime: string;
+  venue: string;
+  coverImage: string | null;
+  organizer: { firstName: string; lastName: string };
 }

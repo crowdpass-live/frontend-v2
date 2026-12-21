@@ -118,6 +118,25 @@ export const getDoorEvents = cache(
 );
 
 /**
+ * How many event dashboards other organizers shared with the caller
+ * (co-organizer, watch-only). Null when it could not be asked; the menu
+ * then just leaves the link out.
+ */
+export const getSharedEventCount = cache(async (): Promise<number | null> => {
+  const session = await getSession();
+  if (!session) return null;
+  try {
+    const res = await apiFetch<{ events: unknown[] }>("/organizer/shared-events", {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      cache: "no-store",
+    });
+    return res.events.length;
+  } catch {
+    return null;
+  }
+});
+
+/**
  * Cookie attributes for a token with `maxAge` seconds to live.
  *
  * `Secure` is off in development only so `next dev` works over plain HTTP on

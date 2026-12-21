@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getCurrentUser, getDoorEvents, getSession } from "@/lib/session";
+import { getCurrentUser, getDoorEvents, getSession, getSharedEventCount } from "@/lib/session";
 import { AccountMenuButton, type AccountLink } from "./AccountMenuButton";
 import { SignInLink } from "./SignInLink";
 
@@ -14,12 +14,13 @@ import { SignInLink } from "./SignInLink";
  * holds a public page hostage — see `AccountSlot`.
  */
 export async function AccountMenu() {
-  const [user, doors] = await Promise.all([
+  const [user, doors, shared] = await Promise.all([
     // `undefined` = could not ask. This sits in the storefront header, where
     // nothing above it catches an error — a cold API must not take the event
     // page down with it.
     getCurrentUser().catch(() => undefined),
     getDoorEvents(),
+    getSharedEventCount(),
   ]);
   // Cookie present but rejected: offer sign-in, which replaces it.
   if (user === null) return <SignInLink />;
@@ -42,6 +43,8 @@ export async function AccountMenu() {
   // `isOrganizer` gates host; the door is gated on delegation rows, never on
   // the role — a delegate is a plain BUYER and must still see it.
   if (user.isOrganizer) links.push({ href: "/host", label: "Host dashboard" });
+  // A co-organizer who isn't an organizer reaches shared dashboards here.
+  else if (shared) links.push({ href: "/host", label: "Shared dashboards" });
   // Organizers may scan their own events without a grant, so they always
   // have a door; delegates only when a grant exists.
   if (user.isOrganizer || doors?.length) links.push({ href: "/door", label: "At the door" });

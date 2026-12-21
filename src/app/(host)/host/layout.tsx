@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/session";
 import { serverFetch } from "@/lib/api-server";
-import { settle } from "@/lib/organizer";
+import { fetchSharedEvents, settle } from "@/lib/organizer";
 import { BecomeHost } from "@/components/host/BecomeHost";
 import type { ApiOrganizerCountry } from "@/types/api";
 
@@ -25,6 +25,12 @@ export default async function HostLayout({
 }) {
   const user = await requireUser();
   if (user.isOrganizer) return <>{children}</>;
+
+  // A co-organizer needn't be an organizer: if anyone shared an event's
+  // dashboard with them, let them in to watch it. Every read is still
+  // checked per event by the API.
+  const shared = await settle(fetchSharedEvents());
+  if (shared.ok && shared.value.events.length > 0) return <>{children}</>;
 
   // `GET /organizer/countries` is auth-only, no @Roles — a buyer may read it.
   const countries = await settle(serverFetch<ApiOrganizerCountry[]>("/organizer/countries"));

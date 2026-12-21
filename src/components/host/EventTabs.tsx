@@ -6,7 +6,16 @@ import { useEffect, useRef } from "react";
 import { cx } from "@/components/ui";
 
 /** The event control room's sections. */
-export function EventTabs({ eventId, games = false }: { eventId: string; games?: boolean }) {
+export function EventTabs({
+  eventId,
+  games = false,
+  watchOnly = false,
+}: {
+  eventId: string;
+  games?: boolean;
+  /** A co-organizer: only the sections that are pure reading. */
+  watchOnly?: boolean;
+}) {
   const pathname = usePathname();
   const activeRef = useRef<HTMLAnchorElement>(null);
 
@@ -17,7 +26,7 @@ export function EventTabs({ eventId, games = false }: { eventId: string; games?:
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname]);
   const base = `/host/events/${eventId}`;
-  const tabs = [
+  const all = [
     { href: base, label: "Overview" },
     { href: `${base}/attendees`, label: "Attendees" },
     { href: `${base}/members`, label: "Member lists" },
@@ -28,10 +37,16 @@ export function EventTabs({ eventId, games = false }: { eventId: string; games?:
     // Only where an admin has switched games on; every other event is unchanged.
     ...(games ? [{ href: `${base}/games`, label: "Games" }] : []),
     { href: `${base}/team`, label: "Check-in team" },
+    { href: `${base}/co-organizers`, label: "Co-organizers" },
     // Opens the door console (its own shell) — an organizer may always scan
     // their own event, no grant needed.
     { href: `/door/${eventId}`, label: "Check-in" },
   ];
+  // Co-organizers watch: the sections with nothing to change, or whose
+  // changes are hidden from them. Member lists, revenue sharing, the
+  // check-in team and scanning are the organizer's alone.
+  const WATCH = new Set([base, `${base}/attendees`, `${base}/vendors`, `${base}/referrals`, `${base}/games`]);
+  const tabs = watchOnly ? all.filter((t) => WATCH.has(t.href)) : all;
   return (
     <nav aria-label="Event sections" className="-mx-5 scroll-px-5 overflow-x-auto px-5 sm:mx-0 sm:scroll-px-0 sm:px-0">
       <ul className="flex w-max gap-1 border-b border-border">

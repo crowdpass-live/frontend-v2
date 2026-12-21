@@ -25,12 +25,25 @@ const isPercent = (v: string) => /^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v)
  * cash), locked into every play when it's sold — editing a share only
  * changes later sales. CrowdPass takes nothing on games.
  */
-export function GamesManager({ eventId, editable }: { eventId: string; editable: boolean }) {
+/**
+ * `readOnly`: a co-organizer watching. They see the report, the catalog and
+ * who is on staff, with every action (edit, add, remove, the cash desk)
+ * hidden; the API refuses those to them anyway.
+ */
+export function GamesManager({
+  eventId,
+  editable,
+  readOnly = false,
+}: {
+  eventId: string;
+  editable: boolean;
+  readOnly?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-10">
-      <Report eventId={eventId} />
-      <Catalog eventId={eventId} editable={editable} />
-      <Staff eventId={eventId} />
+      <Report eventId={eventId} readOnly={readOnly} />
+      <Catalog eventId={eventId} editable={editable && !readOnly} />
+      <Staff eventId={eventId} readOnly={readOnly} />
     </div>
   );
 }
@@ -44,7 +57,7 @@ function dayBounds(day: string): { from: string; to: string } {
   return { from: `${day}T00:00:00+01:00`, to: `${day}T23:59:59.999+01:00` };
 }
 
-function Report({ eventId }: { eventId: string }) {
+function Report({ eventId, readOnly }: { eventId: string; readOnly: boolean }) {
   const toast = useToast();
   const [day, setDay] = useState("");
   const qs = day ? `?${new URLSearchParams(dayBounds(day))}` : "";
@@ -89,12 +102,14 @@ function Report({ eventId }: { eventId: string }) {
           <Button size="sm" variant="secondary" onClick={exportCsv} disabled={downloading}>
             {downloading ? <Spinner /> : null} Export CSV
           </Button>
-          <Link
-            href={`/games/staff/${encodeURIComponent(eventId)}/supervise`}
-            className="inline-flex h-10 items-center rounded-control border border-border bg-surface px-4 text-label font-bold text-text hover:bg-surface-strong"
-          >
-            Cash desk
-          </Link>
+          {readOnly ? null : (
+            <Link
+              href={`/games/staff/${encodeURIComponent(eventId)}/supervise`}
+              className="inline-flex h-10 items-center rounded-control border border-border bg-surface px-4 text-label font-bold text-text hover:bg-surface-strong"
+            >
+              Cash desk
+            </Link>
+          )}
         </div>
       </div>
 
@@ -370,7 +385,7 @@ const ROLE_HELP: Record<GameStaffRole, string> = {
   SUPERVISOR: "Confirms cash handed in and cancels mistaken sales.",
 };
 
-function Staff({ eventId }: { eventId: string }) {
+function Staff({ eventId, readOnly }: { eventId: string; readOnly: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const staff = useQuery({
@@ -421,6 +436,7 @@ function Staff({ eventId }: { eventId: string }) {
         Anyone with a CrowdPass account. They sign in on their phone or booth device and open{" "}
         <span className="font-mono text-text">/games/staff</span>.
       </p>
+      {readOnly ? null : (
       <Card className="flex flex-col gap-4 p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -446,6 +462,7 @@ function Staff({ eventId }: { eventId: string }) {
           {assign.isPending ? <Spinner /> : null} Add to staff
         </Button>
       </Card>
+      )}
 
       {staff.isError ? (
         <ErrorNote>{staff.error instanceof Error ? staff.error.message : "Couldn't load staff."}</ErrorNote>
@@ -463,9 +480,11 @@ function Staff({ eventId }: { eventId: string }) {
                     {name && s.user.email ? ` · ${s.user.email}` : ""}
                   </p>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => setRevoking(s)}>
-                  Remove
-                </Button>
+                {readOnly ? null : (
+                  <Button size="sm" variant="ghost" onClick={() => setRevoking(s)}>
+                    Remove
+                  </Button>
+                )}
               </div>
             );
           })}

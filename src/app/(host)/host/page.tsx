@@ -6,7 +6,9 @@ import {
   EVENT_STATUSES,
   ORGANIZER_EVENTS_MAX_LIMIT,
   fetchOrganizerEvents,
+  fetchSharedEvents,
   isEventStatus,
+  settle,
 } from "@/lib/organizer";
 import { count, ngn, ngnCompact } from "@/lib/metric-format";
 import { payoutSetup, type PayoutSetup } from "@/lib/payout-setup";
@@ -16,6 +18,7 @@ import { OrganizerEventCard } from "@/components/host/OrganizerEventCard";
 import { PayoutSetupCard } from "@/components/host/PayoutSetupCard";
 import { Pager } from "@/components/Pager";
 import { SoldByEventChart } from "@/components/host/SoldByEventChart";
+import { SharedEvents } from "@/components/host/SharedEvents";
 import { ButtonLink, Container, cx } from "@/components/ui";
 import type { EventStatus } from "@/types/api";
 
@@ -57,6 +60,11 @@ export default async function HostDashboardPage({
   const status = isEventStatus(sp.status) ? sp.status : undefined;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
+  // Dashboards other organizers shared with this person. Optional: a
+  // failed read hides the section rather than the page.
+  const sharedRead = await settle(fetchSharedEvents());
+  const shared = sharedRead.ok ? sharedRead.value.events : [];
+
   let overview, list;
   try {
     [overview, list] = await Promise.all([
@@ -65,7 +73,20 @@ export default async function HostDashboardPage({
     ]);
   } catch (err) {
     // ADMIN passes the (host) gate but the route is @Roles(ORGANIZER).
-    if (err instanceof ApiError && err.status === 403) return <OrganizersOnly />;
+    // A co-organizer who isn't an organizer themselves sees what's shared.
+    if (err instanceof ApiError && err.status === 403) {
+      if (shared.length > 0) {
+        return (
+          <Container size="page" className="flex flex-col gap-8 py-8 sm:py-10">
+            <h1 className="text-title font-bold text-text">
+              {user.firstName ? `Welcome, ${user.firstName}.` : "Welcome."}
+            </h1>
+            <SharedEvents events={shared} />
+          </Container>
+        );
+      }
+      return <OrganizersOnly />;
+    }
     throw err;
   }
 
@@ -75,7 +96,18 @@ export default async function HostDashboardPage({
   const setup = user.organizerProfile ? payoutSetup(user) : null;
   const setupCard = setup && !setup.complete ? <PayoutSetupCard setup={setup} /> : null;
 
-  if (summary.totalEvents === 0) return <NoEvents greeting={greeting} setup={setup} />;
+  if (summary.totalEvents === 0) {
+    return (
+      <>
+        <NoEvents greeting={greeting} setup={setup} />
+        {shared.length > 0 ? (
+          <Container size="page" className="pb-10">
+            <SharedEvents events={shared} />
+          </Container>
+        ) : null}
+      </>
+    );
+  }
 
   const chartRows = [...overview.events]
     .sort((a, b) => b.stats.ticketsSold - a.stats.ticketsSold)
@@ -186,6 +218,8 @@ export default async function HostDashboardPage({
           hrefFor={(n) => hrefFor(status, n)}
         />
       </section>
+
+      <SharedEvents events={shared} />
     </Container>
   );
 }

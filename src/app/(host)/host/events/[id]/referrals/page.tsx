@@ -6,6 +6,7 @@ import {
   fetchOwnEventDetail,
   fetchReferralLinks,
   fetchReferralStats,
+  isWatchOnly,
   rankLinks,
   settle,
 } from "@/lib/organizer";
@@ -47,7 +48,8 @@ export default async function HostEventReferralsPage({
     <ReferralManager
       eventId={id}
       eventEnd={detail.ok ? (detail.value?.event?.endTime ?? null) : null}
-      canCreate={status === "DRAFT" || status === "PUBLISHED"}
+      canCreate={!isWatchOnly(event.value) && (status === "DRAFT" || status === "PUBLISHED")}
+      readOnly={isWatchOnly(event.value)}
       rows={rankLinks(stats.value, links.value)}
       stats={stats.value}
     />
