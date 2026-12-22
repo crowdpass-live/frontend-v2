@@ -49,68 +49,64 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-/** How many of this tier one buyer may take, respecting both limits. */
-function maxQuantityFor(tier: ApiTicketType | null): number {
-  if (!tier) return 1;
-  // The DTO caps quantity at 10 regardless of what the tier allows.
-  const caps = [tier.available, tier.maxPerUser || Infinity, 10].filter(
-    (n) => Number.isFinite(n) && n > 0,
+/** The backend's cap on one order, across every ticket type in it. */
+const MAX_PER_ORDER = 10;
+
+/** How many of this tier one buyer may take, respecting its own limits. */
+function maxQuantityFor(tier: ApiTicketType): number {
+  if (!tier.isOnSale) return 0;
+  const caps = [tier.available, tier.maxPerUser || Infinity, MAX_PER_ORDER].filter(
+    (n) => Number.isFinite(n),
   );
-  return Math.max(1, Math.min(...caps));
+  return Math.max(0, Math.min(...caps));
 }
 
-function TierOption({
+/**
+ * One tier with its own counter. A family picks 2 Adult and 3 Kids here and
+ * pays once — every tier is counted independently, up to the order cap.
+ */
+function TierRow({
   tier,
   currency,
-  selected,
-  onSelect,
+  count,
+  max,
+  onChange,
 }: {
   tier: ApiTicketType;
   currency: string;
-  selected: boolean;
-  onSelect: () => void;
+  count: number;
+  max: number;
+  onChange: (next: number) => void;
 }) {
-  const disabled = !tier.isOnSale;
+  const disabled = !tier.isOnSale || tier.available <= 0;
   return (
-    // The radio is sr-only, so its own focus ring would be invisible: the
-    // keyboard focus is drawn on the whole row instead.
-    <label
+    <div
       className={cx(
-        "flex cursor-pointer items-center gap-4 rounded-control py-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
-        disabled && "cursor-not-allowed opacity-45",
+        "flex flex-wrap items-center gap-x-4 gap-y-3 py-4",
+        disabled && "opacity-45",
       )}
     >
-      <input
-        type="radio"
-        name="tier"
-        className="sr-only"
-        checked={selected}
-        disabled={disabled}
-        onChange={onSelect}
-      />
-      <span
-        aria-hidden
-        className={cx(
-          "grid size-8 shrink-0 place-items-center rounded-lg border-2 transition-colors",
-          selected ? "border-accent" : "border-border-strong",
-        )}
-      >
-        {selected ? <span className="size-3 rounded-full bg-accent" /> : null}
-      </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-text">
           {tier.name}
         </span>
         <span className="block text-helper text-text-faint">
+          {money(tier.price, currency)}
+          {" · "}
           {tier.available <= 0
             ? "Sold out"
             : `${tier.available} left${tier.maxPerUser ? ` · max ${tier.maxPerUser}/person` : ""}`}
         </span>
       </span>
-      <span className="shrink-0 text-body font-bold text-text">
-        {money(tier.price, currency)}
-      </span>
-    </label>
+      <Stepper
+        label={`${tier.name} tickets`}
+        value={count}
+        min={0}
+        max={max}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
   );
 }
 
@@ -183,17 +179,16 @@ export function CheckoutForm({
     [event.ticketTypes],
   );
 
-  const [tierId, setTierId] = useState<string | null>(
-    () => tiers.find((t) => t.isOnSale)?.id ?? null,
-  );
-  const [requestedQuantity, setRequestedQuantity] = useState(1);
+  // How many of each tier the buyer wants, by tier id. Starts at one of the
+  // first tier on sale, as the single-tier form did.
+  const [requested, setRequested] = useState<Record<string, number>>(() => {
+    const first = tiers.find((t) => maxQuantityFor(t) > 0);
+    return first ? { [first.id]: 1 } : {};
+  });
   const [chosenLane, setChosenLane] = useState<"fiat" | "crypto" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // NDPA: the organizer may market only to buyers who ticked this themselves.
   const [marketingOptIn, setMarketingOptIn] = useState(false);
-
-  const tier = tiers.find((t) => t.id === tierId) ?? null;
-  const maxQuantity = maxQuantityFor(tier);
 
   // Which rails this organizer can actually take money on. Deliberately not
   // defaulted to PAYSTACK — the backend only lists a provider once the
@@ -216,9 +211,21 @@ export function CheckoutForm({
     chosenLane ??
     (methods.data?.fiat ? "fiat" : methods.data?.crypto ? "crypto" : null);
 
-  // A buyer who picked 4 of a tier with 40 left and then switched to one with
-  // 2 left must not carry the 4 across.
-  const quantity = Math.min(Math.max(1, requestedQuantity), maxQuantity);
+  // The order: each tier with a count, clamped to that tier's own limits (a
+  // tier can sell down between renders), in the order the tiers are listed.
+  const lines = tiers
+    .map((tier) => ({
+      tier,
+      quantity: Math.min(requested[tier.id] ?? 0, maxQuantityFor(tier)),
+    }))
+    .filter((l) => l.quantity > 0);
+  const ticketCount = lines.reduce((n, l) => n + l.quantity, 0);
+  // A tier's counter stops where it would push the order past the cap.
+  const maxFor = (tier: ApiTicketType) =>
+    Math.min(
+      maxQuantityFor(tier),
+      MAX_PER_ORDER - ticketCount + (requested[tier.id] ?? 0),
+    );
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -245,8 +252,7 @@ export function CheckoutForm({
       }).success,
   );
 
-  const unitPrice = Number(tier?.price ?? 0);
-  const total = unitPrice * quantity;
+  const total = lines.reduce((sum, l) => sum + Number(l.tier.price) * l.quantity, 0);
 
   const purchase = useMutation({
     mutationFn: (payload: PurchasePayload) =>
@@ -338,7 +344,7 @@ export function CheckoutForm({
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmitError(null);
-    if (!tier || !provider) {
+    if (!lines.length || !provider) {
       setSubmitError("Pick a ticket and a payment method to continue.");
       return;
     }
@@ -349,8 +355,16 @@ export function CheckoutForm({
 
     purchase.mutate({
       eventId: event.id,
-      ticketTypeId: tier.id,
-      quantity,
+      // One tier goes as the single-type shape every API version accepts;
+      // only a mixed order needs `items`.
+      ...(lines.length === 1
+        ? { ticketTypeId: lines[0].tier.id, quantity: lines[0].quantity }
+        : {
+            items: lines.map((l) => ({
+              ticketTypeId: l.tier.id,
+              quantity: l.quantity,
+            })),
+          }),
       buyerEmail: values.buyerEmail.trim(),
       buyerName: values.buyerName.trim(),
       // Omitted entirely when absent — sending null fails the DTO's
@@ -379,7 +393,12 @@ export function CheckoutForm({
       <div className="flex flex-col gap-8">
       {/* Ticket */}
       <section className="flex flex-col gap-1">
-        <SectionTitle>Select ticket</SectionTitle>
+        <SectionTitle>{tiers.length > 1 ? "Select tickets" : "Select ticket"}</SectionTitle>
+        {tiers.length > 1 ? (
+          <p className="text-helper text-text-faint">
+            Mix ticket types in one order — up to {MAX_PER_ORDER} tickets.
+          </p>
+        ) : null}
         {tiers.length === 0 ? (
           <p className="py-4 text-body text-text-dim">
             No tickets are available for purchase on this event.
@@ -387,33 +406,18 @@ export function CheckoutForm({
         ) : null}
         <div className="divide-y divide-border">
           {tiers.map((t) => (
-            <TierOption
+            <TierRow
               key={t.id}
               tier={t}
               currency={currency}
-              selected={t.id === tierId}
-              onSelect={() => setTierId(t.id)}
+              count={Math.min(requested[t.id] ?? 0, maxQuantityFor(t))}
+              max={maxFor(t)}
+              onChange={(next) =>
+                setRequested((prev) => ({ ...prev, [t.id]: next }))
+              }
             />
           ))}
         </div>
-      </section>
-
-      {/* Quantity */}
-      <section className="flex items-center justify-between gap-4 border-t border-border pt-6">
-        <div>
-          <p className="text-body text-text-dim">Quantity</p>
-          {tier && maxQuantity < 10 ? (
-            <p className="text-helper text-text-faint">
-              Up to {maxQuantity} on this ticket
-            </p>
-          ) : null}
-        </div>
-        <Stepper
-          label="quantity"
-          value={quantity}
-          max={maxQuantity}
-          onChange={setRequestedQuantity}
-        />
       </section>
 
       {/* Buyer — the piece the mobile design has no equivalent for, because
@@ -423,8 +427,12 @@ export function CheckoutForm({
           <SectionTitle>Your details</SectionTitle>
           <p className="mt-1 text-helper text-text-faint">
             {buyer
-              ? "Your ticket goes to My tickets and is emailed to you."
-              : "No account needed. Your ticket is emailed to you."}
+              ? ticketCount > 1
+                ? "Your tickets go to My tickets and are emailed to you."
+                : "Your ticket goes to My tickets and is emailed to you."
+              : ticketCount > 1
+                ? "No account needed. Your tickets are emailed to you."
+                : "No account needed. Your ticket is emailed to you."}
           </p>
         </div>
         {editingBuyer ? (
@@ -570,14 +578,25 @@ export function CheckoutForm({
             Order summary
           </p>
 
-          <div className="flex items-baseline justify-between gap-4">
-            <span className="truncate text-label text-text-faint">
-              {tier ? `${quantity} × ${tier.name}` : "No ticket selected"}
-            </span>
-            <span className="shrink-0 text-body font-bold text-text">
-              {money(total, currency)}
-            </span>
-          </div>
+          {lines.length ? (
+            <ul className="flex flex-col gap-1">
+              {lines.map((l) => (
+                <li
+                  key={l.tier.id}
+                  className="flex items-baseline justify-between gap-4"
+                >
+                  <span className="truncate text-label text-text-faint">
+                    {`${l.quantity} × ${l.tier.name}`}
+                  </span>
+                  <span className="shrink-0 text-body font-bold text-text">
+                    {money(Number(l.tier.price) * l.quantity, currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-label text-text-faint">No ticket selected</p>
+          )}
 
           {/* Only on the sidebar — the mobile bar has no room, and the total
            * is already the line above it. */}
@@ -591,7 +610,7 @@ export function CheckoutForm({
           <Button
             type="submit"
             className="w-full"
-            disabled={!tier || !provider || busy}
+            disabled={!lines.length || !provider || busy}
           >
             {busy ? (
               <>
@@ -599,7 +618,7 @@ export function CheckoutForm({
                 Setting up payment…
               </>
             ) : total === 0 ? (
-              "Get ticket"
+              ticketCount > 1 ? "Get tickets" : "Get ticket"
             ) : (
               `Pay ${money(total, currency)}`
             )}
