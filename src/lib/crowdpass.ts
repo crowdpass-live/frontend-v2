@@ -201,10 +201,25 @@ export function verifyPayment(reference: string): Promise<ApiVerifyResult> {
 // Tickets
 // ---------------------------------------------------------------------------
 
-export interface PurchasePayload {
-  eventId: string;
+export interface PurchaseItem {
   ticketTypeId: string;
   quantity: number;
+}
+
+/**
+ * One ticket type is `ticketTypeId` + `quantity`; several (a family's
+ * Adult + Kids) is `items`, never both. The single shape is kept for
+ * one type so a one-type order works against an API that predates
+ * `items`.
+ */
+export type PurchasePayload = PurchaseFields &
+  (
+    | { ticketTypeId: string; quantity: number; items?: never }
+    | { items: PurchaseItem[]; ticketTypeId?: never; quantity?: never }
+  );
+
+interface PurchaseFields {
+  eventId: string;
   buyerEmail: string;
   buyerName: string;
   buyerPhone?: string;
@@ -222,7 +237,7 @@ export interface PurchasePayload {
  * `forbidNonWhitelisted` an API that predates one rejects the whole
  * purchase, so each is dropped and the purchase retried instead.
  */
-const DROPPABLE: (keyof PurchasePayload)[] = ["returnUrl", "referralCode", "marketingOptIn"];
+const DROPPABLE: (keyof PurchaseFields)[] = ["returnUrl", "referralCode", "marketingOptIn"];
 
 /**
  * `POST /tickets/purchase` — the guest purchase endpoint.
