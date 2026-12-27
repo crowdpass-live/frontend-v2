@@ -163,7 +163,7 @@ export interface AdminClientEvent {
   ticketingMode: TicketingMode;
   gamesEnabled: boolean;
   isRefundable: boolean;
-  /** Tickets not cancelled. Ticketing mode is locked once this is above 0. */
+  /** Tickets not cancelled. Going OFFCHAIN is locked once this is above 0; going back to ONCHAIN never is. */
   liveTickets: number;
 }
 
