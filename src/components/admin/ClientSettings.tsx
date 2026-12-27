@@ -231,12 +231,15 @@ const STATUS_TONE = { DRAFT: "warn", PUBLISHED: "ok", CANCELLED: "danger", COMPL
 
 function EventRow({ event: e, ask }: { event: AdminClientEvent; ask: (p: Pending) => void }) {
   const offchain = e.ticketingMode === "OFFCHAIN";
-  const modeLocked = e.liveTickets > 0;
+  // Only going off-chain locks once tickets sell. An off-chain event can go
+  // back to minting at any point; what it already sold stays off-chain.
+  const modeLocked = !offchain && e.liveTickets > 0;
+  const sold = `${e.liveTickets} ticket${e.liveTickets === 1 ? "" : "s"}`;
   const refundBlock = !offchain && e.isRefundable;
   const closed = e.status === "CANCELLED" || e.status === "COMPLETED";
 
   let modeNote: string;
-  if (modeLocked) modeNote = `Locked: ${e.liveTickets} ticket${e.liveTickets === 1 ? "" : "s"} already sold.`;
+  if (modeLocked) modeNote = `Locked: ${sold} already sold.`;
   else if (refundBlock) modeNote = "Refunds are on for this event. The organizer must turn them off first.";
   else if (offchain) modeNote = "Tickets get their QR the moment payment lands. No minting, no USDC checkout.";
   else modeNote = "Standard: tickets are minted on-chain after payment.";
@@ -261,7 +264,10 @@ function EventRow({ event: e, ask }: { event: AdminClientEvent; ask: (p: Pending
             offchain
               ? {
                   title: `Switch ${e.name} back to on-chain tickets?`,
-                  body: "Tickets will be minted after payment again. USDC checkout stays off; that's a separate decision.",
+                  body:
+                    e.liveTickets > 0
+                      ? `Tickets sold from now on are minted after payment. The ${sold} already sold stay off-chain and still scan at the door. USDC checkout stays off; that's a separate decision.`
+                      : "Tickets will be minted after payment again. USDC checkout stays off; that's a separate decision.",
                   confirmLabel: "Use on-chain",
                   run: () => setEventTicketingMode(e.id, "ONCHAIN"),
                   done: "On-chain tickets",
