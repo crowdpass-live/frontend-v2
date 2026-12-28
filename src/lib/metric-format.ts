@@ -146,6 +146,33 @@ export function lastDays(days: number): { from: Date; to: Date } {
   return { from, to };
 }
 
+/** A local calendar day as `YYYY-MM-DD`, the value an `<input type="date">` holds. */
+export function ymd(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * The whole of two picked calendar days, inclusive at both ends: from local
+ * midnight starting `fromDay` to local midnight ending `toDay`. `to` is
+ * exclusive at the API, so it is the midnight AFTER `toDay` — picking 1 Dec →
+ * 1 Dec means all of 1 Dec. Null for a missing or unreadable day.
+ */
+export function dayRange(
+  fromDay: string,
+  toDay: string,
+): { from: Date; to: Date } | null {
+  const parse = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  };
+  const from = parse(fromDay);
+  const end = parse(toDay);
+  if (!from || !end) return null;
+  const to = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+  return { from, to };
+}
+
 /**
  * A token amount from a Decimal string: `"12.5", "USDC"` -> `"12.50 USDC"`.
  *

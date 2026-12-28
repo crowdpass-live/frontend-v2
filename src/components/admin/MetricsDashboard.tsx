@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchAdminDaily, fetchAdminMetrics, fetchAdminOps } from "@/lib/admin";
 import {
   ago,
   count,
+  dayRange,
   lastDays,
   ngn,
   ngnCompact,
   percent,
   stamp,
   titleCase,
+  ymd,
   NO_VALUE,
 } from "@/lib/metric-format";
 import { DailyRevenueChart } from "@/components/DailyRevenueChart";
@@ -31,15 +33,43 @@ export function MetricsDashboard() {
   // so "30 days" means the last 30 days from now rather than from whenever the
   // tab was opened — a dashboard left open overnight would otherwise quietly
   // keep reporting yesterday.
-  const [days, setDays] = useState<number>(30);
+  const [days, setDays] = useState<number | "custom">(30);
+  // Custom range: two calendar days, both included. Opens on the last 30 days
+  // so the first click shows something sensible to adjust from.
+  const [customFrom, setCustomFrom] = useState(() =>
+    ymd(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+  );
+  const [customTo, setCustomTo] = useState(() => ymd(new Date()));
+
+  const custom = days === "custom";
+  const customRange = custom ? dayRange(customFrom, customTo) : null;
+  const customError = !custom
+    ? null
+    : !customRange
+      ? "Pick both dates."
+      : customRange.from >= customRange.to
+        ? "The start date is after the end date."
+        : null;
+
+  // Custom ranges are fixed days, so their key is the days themselves; a
+  // preset's key is just its length, and its dates are worked out when it runs.
+  const rangeKey = custom ? ["custom", customFrom, customTo] : [days];
+  const range = () => (custom && customRange ? customRange : lastDays(days as number));
+  const rangeReady = !custom || !customError;
 
   const metrics = useQuery({
-    queryKey: ["admin", "metrics", days],
-    queryFn: () => fetchAdminMetrics(lastDays(days)),
+    queryKey: ["admin", "metrics", ...rangeKey],
+    queryFn: () => fetchAdminMetrics(range()),
+    enabled: rangeReady,
+    // Keep the figures on screen while a new range loads, or while a custom
+    // range is half-typed, instead of dropping back to the full-page spinner.
+    placeholderData: keepPreviousData,
   });
   const daily = useQuery({
-    queryKey: ["admin", "daily", days],
-    queryFn: () => fetchAdminDaily(lastDays(days)),
+    queryKey: ["admin", "daily", ...rangeKey],
+    queryFn: () => fetchAdminDaily(range()),
+    enabled: rangeReady,
+    placeholderData: keepPreviousData,
   });
   // Only for the abandoned-checkout figure, which belongs beside conversion
   // here rather than in the incident list on the status page.
@@ -94,10 +124,12 @@ export function MetricsDashboard() {
           <p className="mt-1 text-helper text-text-faint">
             {stamp(m.range.from)} → {stamp(m.range.to)} · generated{" "}
             {ago(m.generatedAt)}
+            {metrics.isPlaceholderData ? " · updating…" : null}
           </p>
         </div>
 
-        <div className="flex gap-2" role="group" aria-label="Date range">
+        <div className="flex flex-col items-end gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
           {PRESETS.map((p) => (
             <button
               key={p.days}
@@ -114,6 +146,53 @@ export function MetricsDashboard() {
               {p.label}
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={custom}
+            onClick={() => setDays("custom")}
+            className={cx(
+              "h-10 rounded-full px-4 text-label font-medium transition-colors",
+              custom
+                ? "bg-accent text-ink"
+                : "bg-surface text-text-dim hover:bg-surface-strong hover:text-text",
+            )}
+          >
+            Custom
+          </button>
+        </div>
+
+        {custom ? (
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-helper text-text-faint">From</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  max={customTo || ymd(new Date())}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="h-10 rounded-control border border-border bg-surface px-3 text-label text-text"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-helper text-text-faint">To</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  min={customFrom || undefined}
+                  max={ymd(new Date())}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="h-10 rounded-control border border-border bg-surface px-3 text-label text-text"
+                />
+              </label>
+            </div>
+            {customError ? (
+              <p role="alert" className="text-helper text-danger">
+                {customError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         </div>
       </header>
 
