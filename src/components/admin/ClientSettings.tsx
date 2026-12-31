@@ -3,11 +3,12 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { searchClients, setClientFee, setEventGames, setEventTicketingMode } from "@/lib/admin";
+import { searchClients, setClientFee, setEventEndTime, setEventGames, setEventTicketingMode } from "@/lib/admin";
 import { formatDateTimeLong } from "@/lib/format";
 import type { AdminClient, AdminClientEvent } from "@/types/admin";
 import { BrandSpinner } from "@/components/BrandSpinner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ExtendEventSheet, canExtendEvent } from "@/components/ExtendEventSheet";
 import { TextField } from "@/components/TextField";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, Card, Container, ErrorNote, cx } from "@/components/ui";
@@ -30,7 +31,8 @@ interface Pending {
  * Per-client commercial settings: an organizer's negotiated platform fee,
  * and per event, OFFCHAIN ticketing and funfair games. Every switch is a
  * confirmed, audited admin call (`/admin/organizers/:id/platform-fee`,
- * `/admin/events/:id/ticketing-mode`, `/admin/events/:id/games`); the API
+ * `/admin/events/:id/ticketing-mode`, `/admin/events/:id/games`,
+ * `/admin/events/:id/end-time`); the API
  * enforces the rules, this page explains them before you hit one.
  */
 export function ClientSettings() {
@@ -237,6 +239,14 @@ function EventRow({ event: e, ask }: { event: AdminClientEvent; ask: (p: Pending
   const sold = `${e.liveTickets} ticket${e.liveTickets === 1 ? "" : "s"}`;
   const refundBlock = !offchain && e.isRefundable;
   const closed = e.status === "CANCELLED" || e.status === "COMPLETED";
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [extending, setExtending] = useState(false);
+  // Read via state so render stays pure; refreshed on each open, and the
+  // sheet's key, so it starts fresh every time.
+  const [now, setNow] = useState(() => Date.now());
+  const canExtend = canExtendEvent(e.status, e.endTime, now);
+  const ended = now >= new Date(e.endTime).getTime();
 
   let modeNote: string;
   if (modeLocked) modeNote = `Locked: ${sold} already sold.`;
@@ -253,6 +263,45 @@ function EventRow({ event: e, ask }: { event: AdminClientEvent; ask: (p: Pending
       <p className="text-helper text-text-faint">
         {formatDateTimeLong(e.startTime)} · {e.liveTickets} ticket{e.liveTickets === 1 ? "" : "s"} · /{e.slug}
       </p>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-label text-text-dim">
+          {ended ? "Ended" : "Ends"} <span className="text-text">{formatDateTimeLong(e.endTime)}</span>
+        </p>
+        {canExtend ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setNow(Date.now());
+              setExtending(true);
+            }}
+          >
+            Extend
+          </Button>
+        ) : null}
+      </div>
+      {canExtend ? (
+        <ExtendEventSheet
+          key={now}
+          open={extending}
+          onClose={() => setExtending(false)}
+          endTime={e.endTime}
+          now={now}
+          save={(endIso) => setEventEndTime(e.id, endIso)}
+          onSaved={(endIso) => {
+            setExtending(false);
+            toast(`${e.name} now ends ${formatDateTimeLong(endIso)}`, { tone: "ok" });
+            void qc.invalidateQueries({ queryKey: ["admin", "clients"] });
+          }}
+          note={
+            <p className="text-helper text-text-faint">
+              Signed by the organizer&rsquo;s wallet on their behalf, and logged. Get their go-ahead first.
+            </p>
+          }
+        />
+      ) : null}
 
       <Setting
         label="Off-chain tickets"
