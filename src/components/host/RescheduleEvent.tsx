@@ -6,6 +6,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime-local";
 import { formatDateTimeLong } from "@/lib/format";
 import { DateTimeField } from "@/components/DateTimeField";
+import { ExtendEventSheet, canExtendEvent } from "@/components/ExtendEventSheet";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { Button, Spinner } from "@/components/ui";
@@ -26,6 +27,9 @@ const REASON_MAX = 300;
  * the common case ("same event, next Saturday") is one field. Rules mirror
  * the backend's, so a bad pick is caught here, not after a chain write:
  * at least an hour ahead, and the end at least a day after the start.
+ *
+ * Once the event has started it can't move, but it can run longer: the
+ * card swaps to `ExtendEvent` until 24 hours after the event ends.
  */
 export function RescheduleEvent({
   eventId,
@@ -55,8 +59,13 @@ export function RescheduleEvent({
   // Read once, and again each time the sheet opens: render stays pure.
   const [now, setNow] = useState(() => Date.now());
 
-  // Already started: the backend refuses, so don't offer it.
-  if (now >= new Date(startTime).getTime()) return null;
+  // Already started: it can't move any more, only run longer.
+  if (now >= new Date(startTime).getTime()) {
+    // The page only renders this card for PUBLISHED events.
+    return endTime && canExtendEvent("PUBLISHED", endTime, now) ? (
+      <ExtendEvent eventId={eventId} startTime={startTime} endTime={endTime} />
+    ) : null;
+  }
 
   const startIso = fromLocalInputValue(start);
   const endIso = fromLocalInputValue(end);
@@ -236,6 +245,76 @@ export function RescheduleEvent({
           </p>
         </form>
       </Sheet>
+    </section>
+  );
+}
+
+/**
+ * A running event's end, pushed back: `PATCH /organizer/events/:id/end-time`.
+ * Shown in place of "Change date" from the start until 24 hours after
+ * the end (the backend also refuses once a payout has started).
+ */
+function ExtendEvent({ eventId, startTime, endTime }: { eventId: string; startTime: string; endTime: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  // Set on each open; also the sheet's key, so it starts fresh every time.
+  const [openedAt, setOpenedAt] = useState(() => Date.now());
+  const ended = openedAt >= new Date(endTime).getTime();
+
+  return (
+    <section
+      aria-labelledby="event-schedule"
+      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5"
+    >
+      <h2 id="event-schedule" className="text-section font-bold text-text">
+        Date and time
+      </h2>
+      <div className="text-body text-text">
+        <p>{formatDateTimeLong(startTime)}</p>
+        <p className="text-label text-text-faint">
+          {ended ? "Ended" : "Ends"} {formatDateTimeLong(endTime)}
+        </p>
+      </div>
+      <p className="text-label text-text-dim">
+        {ended
+          ? "Ran over? You can still extend it for 24 hours after it ends, before any payout, to reopen sales and door check-in."
+          : "Your event is on. Running longer? Extend it so ticket sales and door check-in stay open."}
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="w-full sm:w-fit"
+        onClick={() => {
+          setOpenedAt(Date.now());
+          setOpen(true);
+        }}
+      >
+        Extend event
+      </Button>
+
+      <ExtendEventSheet
+        key={openedAt}
+        open={open}
+        onClose={() => setOpen(false)}
+        endTime={endTime}
+        now={openedAt}
+        save={(endIso) =>
+          apiFetch(`/organizer/events/${encodeURIComponent(eventId)}/end-time`, {
+            method: "PATCH",
+            auth: true,
+            body: { endTime: endIso },
+            // One on-chain write per ticket type.
+            timeout: 120_000,
+          })
+        }
+        onSaved={(endIso) => {
+          setOpen(false);
+          toast(`Extended. Now ends ${formatDateTimeLong(endIso)}.`, { tone: "ok" });
+          router.refresh();
+        }}
+      />
     </section>
   );
 }

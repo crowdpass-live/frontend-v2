@@ -99,7 +99,7 @@ export async function fetchHealth(): Promise<HealthResult> {
   }
 }
 
-// --- client settings (negotiated fee, ticketing mode, games) ---------------
+// --- client settings (negotiated fee, ticketing mode, games, end time) -----
 
 export function searchClients(q: string) {
   return adminFetch<AdminClientSearch>(`/admin/organizers?q=${encodeURIComponent(q)}`);
@@ -120,4 +120,17 @@ export function setEventTicketingMode(eventId: string, ticketingMode: TicketingM
 
 export function setEventGames(eventId: string, enabled: boolean) {
   return adminPatch(`/admin/events/${encodeURIComponent(eventId)}/games`, { enabled });
+}
+
+/**
+ * Push back a running event's end on the organizer's behalf: their wallet
+ * signs the on-chain update. Longer timeout: one chain write per ticket type.
+ */
+export function setEventEndTime(eventId: string, endTime: string) {
+  return apiFetch(`/admin/events/${encodeURIComponent(eventId)}/end-time`, {
+    method: "PATCH",
+    auth: true,
+    body: { endTime },
+    timeout: 120_000,
+  });
 }

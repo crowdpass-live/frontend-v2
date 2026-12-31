@@ -160,6 +160,7 @@ export interface AdminClientEvent {
   slug: string;
   status: "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
   startTime: string;
+  endTime: string;
   ticketingMode: TicketingMode;
   gamesEnabled: boolean;
   isRefundable: boolean;
